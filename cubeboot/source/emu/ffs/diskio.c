@@ -9,6 +9,7 @@
 
 #include "ff.h"
 #include "diskio.h"
+#include "../mmce.h"
 #include "../tsd.h"
 #include "../gcode.h"
 #include "sector_cache.h"
@@ -23,14 +24,22 @@ static bool disk_is_gcode(BYTE pdrv) {
 	return pdrv == DEV_GCLDR;
 }
 
-static const exi_port exi_port_map[FF_VOLUMES] = { { 0, 0 }, { 1, 0 }, { 2, 0 } };
+// Memory card protocol block access (MMCE, e.g. FlipperMCE). See ../mmce.c.
+static bool disk_is_mmce(BYTE pdrv) {
+	return pdrv == DEV_MCPA || pdrv == DEV_MCPB || pdrv == DEV_MCPC;
+}
+
+static const exi_port exi_port_map[FF_VOLUMES] = {
+	[DEV_SDA] = { 0, 0 }, [DEV_SDB] = { 1, 0 }, [DEV_SDC] = { 2, 0 },
+	[DEV_MCPA] = { 0, 0 }, [DEV_MCPB] = { 1, 0 }, [DEV_MCPC] = { 2, 0 },
+};
 
 /*-----------------------------------------------------------------------*/
 /* Get Drive Status                                                      */
 /*-----------------------------------------------------------------------*/
 
 DSTATUS disk_status(BYTE pdrv) {
-	if (disk_is_sd(pdrv) || disk_is_gcode(pdrv))
+	if (disk_is_sd(pdrv) || disk_is_gcode(pdrv) || disk_is_mmce(pdrv))
 		return 0;
 
 	return STA_NOINIT;
@@ -52,6 +61,9 @@ DSTATUS disk_initialize(BYTE pdrv) {
 	if (disk_is_gcode(pdrv))
 		return gcode_sd_init() ? 0 : STA_NOINIT;
 
+	if (disk_is_mmce(pdrv))
+		return mmce_sd_init(exi_port_map[pdrv]) ? 0 : STA_NOINIT;
+
 	return STA_NOINIT;
 }
 
@@ -69,6 +81,9 @@ DRESULT disk_read_raw(BYTE pdrv, BYTE *buff, LBA_t sector, UINT count) {
 
 	if (disk_is_gcode(pdrv))
 		return gcode_sd_read(sector, buff, count) ? RES_OK : RES_ERROR;
+
+	if (disk_is_mmce(pdrv))
+		return mmce_sd_read(exi_port_map[pdrv], sector, buff, count) ? RES_OK : RES_ERROR;
 
 	return RES_PARERR;
 }
@@ -93,6 +108,9 @@ DRESULT disk_write_raw(BYTE pdrv, const BYTE *buff, LBA_t sector, UINT count) {
 	if (disk_is_gcode(pdrv))
 		return gcode_sd_write(sector, buff, count) ? RES_OK : RES_WRPRT;
 
+	if (disk_is_mmce(pdrv))
+		return mmce_sd_write(exi_port_map[pdrv], sector, buff, count) ? RES_OK : RES_WRPRT;
+
 	return RES_PARERR;
 }
 
@@ -108,7 +126,7 @@ DRESULT disk_write(BYTE pdrv, const BYTE *buff, LBA_t sector, UINT count) {
 /*-----------------------------------------------------------------------*/
 
 DRESULT disk_ioctl(BYTE pdrv, BYTE cmd, void *buff) {
-	if (disk_is_sd(pdrv) || disk_is_gcode(pdrv)) {
+	if (disk_is_sd(pdrv) || disk_is_gcode(pdrv) || disk_is_mmce(pdrv)) {
 		switch (cmd) {
 			case CTRL_SYNC:
 				return RES_OK;
@@ -139,7 +157,7 @@ DRESULT disk_ioctl(BYTE pdrv, BYTE cmd, void *buff) {
 /*-----------------------------------------------------------------------*/
 
 DRESULT disk_shutdown(BYTE pdrv) {
-	if (disk_is_sd(pdrv) || disk_is_gcode(pdrv))
+	if (disk_is_sd(pdrv) || disk_is_gcode(pdrv) || disk_is_mmce(pdrv))
 		return RES_OK;
 
 	return RES_PARERR;

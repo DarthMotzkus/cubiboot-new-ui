@@ -27,7 +27,7 @@ Adding a "menu feature" almost always means editing `patches/`, not `cubeboot/`.
 Code that both sides need lives in **`cubeboot/source/emu/`** and is **copied to
 `patches/source/emu/` at build time** by `entry/Makefile`. That copy is gitignored — never
 edit `patches/source/emu/`, your changes will be overwritten. That directory is how the FAT
-stack, the EXI SD driver (`tsd.c`), the ODE backend (`gcode.c`) and the FlippyDrive backend
+stack, the EXI SD driver (`tsd.c`), the MMCE driver (`mmce.c`), the ODE backend (`gcode.c`) and the FlippyDrive backend
 (`fldrv.c`) serve both programs from one source. (A FlippyDrive is NOT an ODE: an ODE
 replaces the optical drive, the flippy rides its ribbon beside it — it keeps the disc
 screen, has its own `flippy` device_order entry, and gets IGR via `IGRType=Reboot`.)
@@ -42,6 +42,7 @@ cubeboot/source/    stage 2: the loader
   emu/              SHARED with patches (copied at build time)
     ffs/            FatFs (ChaN) + diskio glue
     tsd.c           SD over EXI (SD2SP2, SD Gecko)
+    mmce.c          microSD of an MMCE memory card (FlipperMCE), read-only, shares the slot with the IPL's card library
     gcode.c         SD inside a GC Loader style ODE (GC Loader, Cube ODE), over the drive interface
     fldrv.c         FlippyDrive native file protocol; not a FatFs volume
     drive_probe.c   one OEM inquiry decides who answers the drive bus, shared by both

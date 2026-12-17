@@ -66,7 +66,8 @@ Lo que este fork añade sobre [makeo/cubiboot](https://github.com/makeo/cubiboot
 | **Recordar el último jugado** | [`remember_last_game = on`](#recordar-el-último-jugado) abre el menú en la carpeta del último juego o app que arrancaste, ya resaltado — pulsas **A** y listo. |
 | **Juegos desde la SD del ODE / FlippyDrive** | [`device_order`](#de-dónde-se-leen-los-juegos) puede apuntar cubiboot a la tarjeta SD que está dentro de un GC Loader, de una Cube ODE o de una FlippyDrive, así el menú lista lo que ya hay en ella sin un segundo lector. |
 | **Arreglo de banners en arranque en frío** | Los pools de banners viven en memoria baja que PicoBoot no limpia en arranque en frío, así que flags de "en uso" obsoletos solapaban búferes (corrupción) o los dejaban sin ninguno (en blanco) — peor cuanto más fría la consola. Ahora los pools se ponen a cero al inicio y los banners quedan residentes en MRAM. |
-| **Nombre de la carpeta en el encabezado** | El encabezado del menú nombra la carpeta que estás navegando; en la raíz de la tarjeta muestra el nombre de tu dispositivo (por ejemplo SD2SP2, ODE SD, FLIPPY SD, SLOT A/B SD). |
+| **Juegos desde una memory card MMCE** | Un [FlipperMCE](https://github.com/FlipperMCE/firmware) (u otro dispositivo MMCE) en una ranura de memory card también es un almacenamiento: [`device_order`](#de-dónde-se-leen-los-juegos) lo llama `mmce_b` / `mmce_a`, y el menú lee su microSD mientras el dispositivo sigue sirviendo la memory card. |
+| **Nombre de la carpeta en el encabezado** | El encabezado del menú nombra la carpeta que estás navegando; en la raíz de la tarjeta muestra el nombre de tu dispositivo (por ejemplo SD2SP2, ODE SD, FLIPPY SD, SLOT A/B SD, MMCE A/B SD). |
 | **Texto que se desplaza** | Un título más largo que el cuadro de info [se desplaza solo](#todas-las-opciones); la descripción se desplaza con **L**/**R**. |
 | **Menú panorámico 16:9** | [`force_widescreen = on`](#todas-las-opciones) renderiza todo el menú anamórfico, así sale con las proporciones correctas en una TV puesta en Full/16:9. Portado de [cubeboot PR #57](https://github.com/OffBroadway/cubeboot/pull/57). |
 | **Logo de arranque personalizado** | [`cube_logo`](#logo-de-arranque-personalizado) cambia el texto "GAMECUBE" de la animación de arranque por tu propia imagen. Dibújala donde quieras y convierte el PNG con el [conversor de logo](https://htmlpreview.github.io/?https://github.com/DarthMotzkus/cubiboot-new-ui/blob/main/tools/cube-logo-converter/index.html) — una página de navegador con vista previa, sin instalar nada. |
@@ -413,10 +414,10 @@ menu_grid_type = small_banners
 remember_last_game = off
 
 ; De qué almacenamiento leer los juegos, el preferido primero: sd2sp2, slot_b, slot_a,
-; ode (GC Loader / Cube ODE) y flippy (FlippyDrive). Los nombres de volumen de FatFs
-; (sdc, sdb, sda, gcldr, fldrv) también funcionan.
+; mmce_b, mmce_a (FlipperMCE), ode (GC Loader / Cube ODE) y flippy (FlippyDrive). Los
+; nombres de volumen de FatFs (sdc, sdb, sda, mcpb, mcpa, gcldr, fldrv) también funcionan.
 ; Deja comentado para usar el valor por defecto.
-; device_order = sd2sp2, slot_b, slot_a, ode, flippy
+; device_order = sd2sp2, slot_b, slot_a, mmce_b, mmce_a, ode, flippy
 ```
 
 ### Todas las opciones
@@ -428,7 +429,7 @@ remember_last_game = off
 | [`remember_last_game`](#recordar-el-último-jugado) | `on` · `off` | `off` | Preselecciona el último juego arrancado |
 | `text_scroll` | `on` · `off` · segundos | `on` | Desplaza solo un título que no cabe en el cuadro de info |
 | `big_titles_scroll_speed` | `1`-`255` | `10` | Fotogramas por carácter del desplazamiento del título |
-| [`device_order`](#de-dónde-se-leen-los-juegos) | nombres de dispositivo | `sd2sp2, slot_b, slot_a, ode, flippy` | De qué almacenamiento leer los juegos |
+| [`device_order`](#de-dónde-se-leen-los-juegos) | nombres de dispositivo | `sd2sp2, slot_b, slot_a, mmce_b, mmce_a, ode, flippy` | De qué almacenamiento leer los juegos |
 | [`theme_color`](#colores) | RGB hex · `random` | original | Un color para toda la interfaz |
 | [`cube_color`](#colores) | RGB hex · `random` | `theme_color` | Color del logo de arranque |
 | [`menu_cube_color`](#colores) | RGB hex · `random` · nombre de paleta | `theme_color` | Cubos / banners de la cuadrícula |
@@ -518,13 +519,15 @@ primera entrada que monte se convierte en el volumen del que sale todo: el volca
 | `sd2sp2` (o `sdc`) | Puerto serie 2 — un **SD2SP2** |
 | `slot_b` (o `sdb`) | **Ranura B** de memory card — un SD Gecko |
 | `slot_a` (o `sda`) | **Ranura A** de memory card — un SD Gecko |
+| `mmce_b` (o `mcpb`) | **Ranura B** de memory card — la microSD de un dispositivo MMCE, p. ej. un [FlipperMCE](https://github.com/FlipperMCE/firmware) |
+| `mmce_a` (o `mcpa`) | **Ranura A** de memory card — la microSD de un dispositivo MMCE |
 | `ode` (o `gcloader`, `gcldr`) | La tarjeta SD **dentro de un ODE** — un [GC Loader](https://gcloaderhq.com/) o una Cube ODE |
 | `flippy`, `flippydrive` (o `fldrv`) | La tarjeta SD **dentro de una FlippyDrive** — no es un ODE: va en el cable de la unidad óptica, al lado de ella, en vez de reemplazarla |
 
 El valor por defecto, cuando la clave no está:
 
 ```ini
-device_order = sd2sp2, slot_b, slot_a, ode, flippy
+device_order = sd2sp2, slot_b, slot_a, mmce_b, mmce_a, ode, flippy
 ```
 
 Dejar un dispositivo fuera de la lista es como mantienes a cubiboot lejos de él — no hay un
@@ -543,6 +546,13 @@ Dos cosas a tener en cuenta:
   dispositivo que pueda montar, en el orden por defecto de arriba, y lee el primero que
   realmente tenga el archivo — tiene que hacerlo así, porque `device_order` vive *dentro* de
   ese archivo. Si dos tarjetas llevan un `config.ini`, el orden por defecto desempata.
+
+Un **dispositivo MMCE** (un emulador de memory card con su propia microSD, como el
+FlipperMCE) sigue sirviendo su memory card mientras cubiboot lee los juegos de la microSD.
+Sus entradas van después de los adaptadores SD. Cuando el dispositivo cambia de imagen de
+memory card (al seleccionar un juego, ver `disable_mcp_select`), el menú espera a que vuelva.
+La microSD es de solo lectura para cubiboot, y para arrancar sus juegos Swiss necesita
+soporte MMCE para ese dispositivo.
 
 Las tarjetas del ODE y de la FlippyDrive son de solo lectura para cubiboot. Una consola sin
 ninguno de los dos paga una consulta a la unidad por arranque por esas entradas, que se rinde

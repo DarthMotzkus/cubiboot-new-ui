@@ -782,13 +782,15 @@ void fix_gameselect_view() {
 }
 
 // Indexed by emu_sd_device, whose order is the device_prio[] loader-to-patches
-// contract in emu/flippy_emu.c: { gcldr, sdc, sdb, sda, fldrv }.
+// contract in emu/flippy_emu.c: { gcldr, sdc, sdb, sda, fldrv, mcpb, mcpa }.
 static const char *device_header_names[] = {
     "ODE SD",    // gcldr
     "SD2SP2",    // sdc
     "SLOT B SD", // sdb
     "SLOT A SD", // sda
     "FLIPPY SD", // fldrv
+    "MMCE B SD", // mcpb
+    "MMCE A SD", // mcpa
 };
 
 static const char *device_header_text(void) {

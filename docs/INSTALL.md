@@ -38,6 +38,10 @@ chainloads it to actually boot games. Rename its `.dol` to **`swiss-gc.dol`**.
 Your games can live anywhere, including subfolders — see
 [`default_folder`](settings.md#default_folder).
 
+With an **MMCE memory card** (a FlipperMCE) as the storage, "the card" is the device's
+microSD. Any of the methods below boots cubiboot; the device itself only holds the files —
+see [`device_order`](settings.md#device_order).
+
 > [!NOTE]
 > **On a FlippyDrive** the last two lines work differently. The drive carries a Swiss of its
 > own in its **internal flash**, and cubiboot uses that copy **first** — `swiss-gc.dol` on the
