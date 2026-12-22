@@ -248,31 +248,31 @@ dvd_custom_open / dvd_read / dvd_custom_readdir ...   flippy_emu.c
                      |                       |
                    FatFs                     |         emu/ffs/ff.c
                      |                       |
-              disk_read / disk_write         |         emu/ffs/diskio.c
-                |                  |         |
-         tsd_sd_read        gcode_sd_read  fldrv_*
-         (EXI: SD2SP2,      (drive iface:  (FlippyDrive: the drive
-          SD Gecko)          GC Loader)     serves files itself)
-           tsd.c               gcode.c       fldrv.c
+              disk_read / disk_write             |         emu/ffs/diskio.c
+           |              |              |       |
+    tsd_sd_read    mmce_sd_read   gcode_sd_read  fldrv_*
+    (EXI: SD2SP2,  (EXI: MMCE     (drive iface:  (FlippyDrive: the drive
+     SD Gecko)      memory card)   GC Loader)     serves files itself)
+      tsd.c          mmce.c         gcode.c       fldrv.c
 ```
 
 `diskio.c` maps FatFs drive numbers to drivers: `0..2` are the EXI ports, `7` (`DEV_GCLDR`) is
-the ODE. The volume strings come from `ffconf.h` `FF_VOLUME_STRS`. A FlippyDrive is the
+the ODE, `9..11` (`DEV_MCPA..DEV_MCPC`) are MMCE devices on the EXI ports. The volume strings come from `ffconf.h` `FF_VOLUME_STRS`. A FlippyDrive is the
 exception to the whole stack: it answers the file API directly over its own protocol
 (`fldrv.c`), is never a FatFs volume, and is deliberately absent from `FF_VOLUME_STRS` — see
 `emu_dev_is_native()` in `flippy_emu.c`.
 
 ### Device selection
 
-`device_prio[] = { "gcldr", "sdc", "sdb", "sda", "fldrv" }` in
+`device_prio[] = { "gcldr", "sdc", "sdb", "sda", "fldrv", "mcpb", "mcpa" }` in
 [flippy_emu.c](../cubeboot/source/emu/flippy_emu.c).
 
 The array leads with the ODE because the IPL patches index straight into it, but the loader
-works from `EMU_DEFAULT_DEVICE_ORDER` — `"sdc, sdb, sda, gcldr, fldrv"` — so a console without
+works from `EMU_DEFAULT_DEVICE_ORDER` — `"sdc, sdb, sda, mcpb, mcpa, gcldr, fldrv"` — so a console without
 a drive-interface device only reaches the drive inquiry after everything else has been ruled
 out. That one string is both the bootstrap's search order and the default for `device_order`.
-config.ini also accepts hardware spellings (`sd2sp2`, `slot_a`, `slot_b`, `ode`, `gcloader`,
-`flippy`, `flippydrive`) which resolve onto the same volumes — `ode` is a plain alias for
+config.ini also accepts hardware spellings (`sd2sp2`, `slot_a`, `slot_b`, `mmce_a`, `mmce_b`,
+`ode`, `gcloader`, `flippy`, `flippydrive`) which resolve onto the same volumes — `ode` is a plain alias for
 `gcldr`, the GC Loader (and the Cube ODE, which speaks its protocol). A FlippyDrive
 is deliberately **not** an ODE spelling: it does not replace the drive (it rides the drive
 ribbon beside it), it speaks its own protocol, and it answers to its own names.
@@ -298,6 +298,26 @@ leaving a name out of the list is what keeps cubiboot off it. An empty or absent
 the bootstrap's choice already followed the same default order, so nothing is redone.
 
 The menu never probes: it mounts exactly `device_prio[emu_sd_device]`.
+
+### MMCE devices
+
+An MMCE device (a FlipperMCE, for example) is a memory card emulator with a microSD, and it
+answers raw sector reads over the memory card protocol: `0x8B 0x20` starts a read of N
+sectors, the device pulls the slot's INT line for each sector that is ready, and
+`0x8B 0x21 0x00` clocks it out. The device serves the memory card at the same time, so
+cubiboot never puts it into exclusive mode, and with that never writes (`mmce_sd_write`
+refuses). `emu/mmce.c` has two halves:
+
+- **Loader (libogc2):** `MMCE_GetDeviceID` and `MMCE_ReadSectors`, with a bounce buffer for
+  buffers that are not 32-byte aligned.
+- **Menu (`IPL_CODE`):** its own driver. The IPL's memory card library shares the slot, so
+  every read takes the EXI lock, waits while the card has a program/erase completion
+  pending (it shares INT with the sector-ready signal), reads each sector by DMA, and keeps
+  a short settle time before each select and before the data. A read command the device
+  missed is resent after 100 ms. While the device switches memory card images (game ID on
+  selection, see `gameid.c`) it drops its presence line (EXT); the driver waits for it and
+  restarts the rest of the read. After `bs2start` the IPL is gone, and `mmce_set_native()`
+  switches to plain register access, like `tsd_set_native()`.
 
 ### The GC Loader protocol
 

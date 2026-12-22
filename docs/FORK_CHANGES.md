@@ -30,6 +30,7 @@ reach the menu — see [ARCHITECTURE.md](ARCHITECTURE.md).
 | R | The stock bottom prompt bar, corrected and reused | `patches/source/prompt.c` |
 | S | GC Loader / Cube ODE as the boot device: one animation, programs that start | `.ci/build_iso.sh`, `patches/source/boot.c` |
 | T | The drive stops after an In-Game Reset | `patches/source/main.c` |
+| U | MMCE memory cards (FlipperMCE) as storage | `cubeboot/source/emu/mmce.c`, `ffs/diskio.c`, `flippy_emu.c` |
 
 ## A. custom-loader-menu banner layout (cherry-picked)
 
@@ -666,6 +667,34 @@ already pending. Disc boots are unaffected: the disc screen already stops the mo
 before START, and the boot paths reset the drive and wait out the spin-up. A FlippyDrive's IGR
 is a plain reboot, which resets the drive anyway.
 
+## U. MMCE memory cards as storage  (`cubeboot/source/emu/mmce.c`)
+
+An MMCE device in a memory card slot (a [FlipperMCE](https://github.com/FlipperMCE/firmware),
+for example) has a microSD that it serves as raw sectors over the memory card protocol, next
+to the memory card it emulates. cubiboot reads its games from there like from an SD Gecko.
+
+- **`emu/mmce.{c,h}`** — the driver, both halves. The loader uses libogc2's
+  `MMCE_GetDeviceID`/`MMCE_ReadSectors` (bounce buffer for unaligned buffers). The menu has
+  its own: it shares the slot with the IPL's memory card library, so it waits for the EXI
+  lock, backs off while the card has a program/erase completion pending (that shares INT
+  with the sector-ready signal), reads sectors by DMA, resends a lost read command after
+  100 ms, and waits while the device is off the bus switching memory card images.
+  `mmce_set_native(true)` in `bs2start` switches it to register access once the IPL is gone.
+- **No writes, no exclusive mode.** The device only accepts writes in exclusive mode, which
+  turns its memory card off. cubiboot does not write to its card, so `mmce_sd_write`
+  refuses and the memory card stays available to the IPL and the games.
+- **`emu/ffs/`** — volumes `mcpa`, `mcpb`, `mcpc` appended after `ram` (`DEV_MCPA..DEV_MCPC`
+  in `diskio.h`, `FF_VOLUMES` 12, the `ff.c` limit raised to match), routed in `diskio.c`.
+- **`emu/flippy_emu.c`** — `"mcpb"`, `"mcpa"` appended to `device_prio` (the end, per the
+  index contract), placed after the SD adapters in `EMU_DEFAULT_DEVICE_ORDER`, and the
+  aliases `mmce_b`/`mmce_a`.
+- **`patches/source/menu.c`** — header names `MMCE B SD` / `MMCE A SD`.
+
+The game ID sent on selection (`gameid.c`, [`disable_mcp_select`](settings.md#disable_mcp_select))
+makes a FlipperMCE in slot A switch memory card images, and it is off the bus for that. The
+driver restarts the rest of a read once the device is back, so the menu keeps working when it
+reads its games from the same device.
+
 ## Re-applying onto a fresh makeo clone
 
 1. `git clone https://github.com/makeo/cubiboot && cd cubiboot`
@@ -692,6 +721,9 @@ is a plain reboot, which resets the drive anyway.
    `cubeboot/source/main.c`, and `tools/cube-logo-converter/`.
 11. Run `brand_opening.py` once on `patches/data/default_opening.bin` (force-add it; it is
    `*.bin`-gitignored).
-12. Add `CLAUDE.md` and `docs/ARCHITECTURE.md`; drop the upstream `docs/SD_Boot*.md` and
+12. Apply the MMCE support (U): `emu/mmce.{c,h}`, the `mcp*` volumes in `emu/ffs/`, the
+   `device_prio`/order/alias entries in `emu/flippy_emu.c`, `mmce_set_native(true)` in
+   `bs2start`, and the header names in `patches/source/menu.c`.
+13. Add `CLAUDE.md` and `docs/ARCHITECTURE.md`; drop the upstream `docs/SD_Boot*.md` and
    `docs/RP2040_Boot*.md` guides, which describe cubeboot's filenames and options, not this
    fork's.

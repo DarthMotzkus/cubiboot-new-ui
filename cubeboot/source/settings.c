@@ -3,6 +3,8 @@
 #include <string.h>
 #include <strings.h>
 #include <malloc.h>
+#include <unistd.h>
+#include "emu/tweaks.h"
 
 #include "sd.h"
 #include "halt.h"
@@ -102,6 +104,12 @@ void load_settings() {
     settings.text_scroll_delay_s = 2;
     settings.big_titles_scroll_speed = 10;
     int config_size = get_file_size("/config.ini");
+    // A card switching out of USB Gecko mode can be absent during the first scan.
+    // A mounted card without config.ini should use defaults immediately.
+    if (config_size == SD_FAIL && !emu_get_device()) {
+        usleep(1500000);
+        config_size = get_file_size("/config.ini");
+    }
     if (config_size == SD_FAIL) return;
 
     void *config_buf = memalign(32, config_size + 1);

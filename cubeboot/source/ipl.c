@@ -15,7 +15,6 @@
 
 #include "tinf_crc32.h"
 #include "descrambler.h"
-#include "crc32.h"
 #include "ipl.h"
 
 #include "flippy_sync.h"
@@ -24,6 +23,7 @@
 extern GXRModeObj *rmode;
 extern void *xfb;
 
+#define IPL_ROM_FONT_ANSI 0x1fcf00
 #define IPL_ROM_FONT_SJIS	0x1AFF00
 #define DECRYPT_START		0x100
 
@@ -64,8 +64,7 @@ char *bios_path = TEST_IPL_PATH;
 char *bios_path = "/ipl.bin";
 #endif
 
-// NOTE: these are not ipl.bin CRCs, but decoded ipl[0x100:] hashes
-// FIXME: this is over-reading by a lot (not fixed to code size)
+// dirty_crc identifies the executable portion of the decoded BS2 image.
 bios_item_t bios_table[] = {
     {IPL_NTSC_10,      IPL_NTSC,  "gc-ntsc-10",      "ntsc10",       "VER_NTSC_10",      CLEANCRC(0xbb05745c), DIRTYCRC(0x2487919c), SDA(0x81465320)},
     {IPL_NTSC_11,      IPL_NTSC,  "gc-ntsc-11",      "ntsc11",       "VER_NTSC_11",      CLEANCRC(0x6cd1acb5), DIRTYCRC(0x53faeffc), SDA(0x81489120)},
@@ -122,6 +121,15 @@ void load_ipl_rom(bool is_running_dolphin) {
     }
 }
 
+// BS2 startup code stores the end address at a revision-dependent offset.
+u32 bs2_code_size(void) {
+    u32 end = *(u32*)(bs2 + 0x310) == BS2_BASE_ADDR
+        ? *(u32*)(bs2 + 0x324) : *(u32*)(bs2 + 0x39c);
+    if (end <= BS2_BASE_ADDR || end > BS2_BASE_ADDR + bs2_size)
+        return 0;
+    return end - BS2_BASE_ADDR;
+}
+
 void load_ipl_file() {
     int size = get_file_size(bios_path);
     if (size == SD_FAIL) {
@@ -151,7 +159,12 @@ void load_ipl_file() {
     u32 sda = get_sda_address();
     iprintf("Read IPL sda=%08x\n", sda);
 
-    u32 crc = csp_crc32_memory(bs2, bs2_size);
+    u32 code_size = bs2_code_size();
+    if (!code_size) {
+        prog_halt("Invalid IPL code size\n");
+        return;
+    }
+    u32 crc = tinf_crc32(bs2, code_size);
     iprintf("Read IPL crc=%08x\n", crc);
 
 #ifdef FORCE_IPL_LOAD
@@ -175,7 +188,29 @@ void load_ipl_file() {
     }
 }
 
+// After an in-game reset a modchip can still overlay the IPL ROM. Even a
+// file-backed BS2 needs the real ROM fonts. Leave an accessible ROM alone.
+static void restore_ipl_rom(void) {
+    __SYS_ReadROM(bios_buffer, 32, IPL_ROM_FONT_ANSI);
+    if (memcmp(bios_buffer, "Yay0", 4) == 0)
+        return;
+
+    // Same volatile IPL configuration command used by Swiss and KunaiLoader.
+    if (!EXI_Lock(EXI_CHANNEL_0, EXI_DEVICE_1, NULL))
+        return;
+    if (EXI_Select(EXI_CHANNEL_0, EXI_DEVICE_1, EXI_SPEED8MHZ)) {
+        u32 command[] = { 0xc0000000, 0x06000000 };
+        EXI_ImmEx(EXI_CHANNEL_0, command, sizeof(command), EXI_WRITE);
+        EXI_Deselect(EXI_CHANNEL_0);
+    }
+    EXI_Unlock(EXI_CHANNEL_0);
+    usleep(1000);
+}
+
 void load_ipl(bool is_running_dolphin) {
+    if (!is_running_dolphin)
+        restore_ipl_rom();
+
     ipl_metadata_t *blob_metadata = (void*)0x81500000 - sizeof(ipl_metadata_t);
 
     iprintf("ORIG Metadata:\n");
@@ -215,7 +250,11 @@ void load_ipl(bool is_running_dolphin) {
     u32 sda = get_sda_address();
     iprintf("Read BS2 sda=%08x\n", sda);
 
-    u32 crc = tinf_crc32((void*)BS2_BASE_ADDR, metadata.code_size);
+    if (!metadata.code_size || metadata.code_size > bs2_size) {
+        prog_halt("Invalid IPL code size\n");
+        return;
+    }
+    u32 crc = tinf_crc32(bs2, metadata.code_size);
     iprintf("Read BS2 crc=%08x\n", crc);
 
     valid = false;

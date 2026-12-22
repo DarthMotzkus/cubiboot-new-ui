@@ -38,7 +38,7 @@ int emu_sd_device = -1;
 //
 // New devices go on the END. The index is the loader-to-patches contract, so
 // inserting one in the middle silently renumbers every device above it.
-static const char* device_prio[] = { "gcldr", "sdc", "sdb", "sda", "fldrv" };
+static const char* device_prio[] = { "gcldr", "sdc", "sdb", "sda", "fldrv", "mcpb", "mcpa" };
 #define EMU_DEV_GCLDR 0
 #define EMU_DEV_FLDRV 4
 
@@ -64,15 +64,9 @@ const char* emu_get_device() {
 // The file whose presence decides which device the loader reads its settings from.
 #define EMU_CONFIG_PATH "/config.ini"
 
-// One order for the whole loader: it is where the bootstrap looks for config.ini, and it is
-// what device_order falls back to when config.ini does not set it. Card readers first, the
-// drive-interface devices last, so a console without one only reaches the drive-interface
-// inquiry once everything else has been ruled out.
-// fldrv sits beside gcldr rather than after the readers for a reason of its own: the
-// two want the same attachment point (an ODE replaces the drive, a FlippyDrive rides its
-// ribbon), so only one of them can ever answer, and their relative order never decides
-// anything on a real console.
-#define EMU_DEFAULT_DEVICE_ORDER "sdc, sdb, sda, gcldr, fldrv"
+// Use the same order for config.ini discovery and the device_order fallback.
+// Keep existing storage routes ahead of MMCE on consoles with both.
+#define EMU_DEFAULT_DEVICE_ORDER "sdc, sdb, sda, gcldr, fldrv, mcpb, mcpa"
 
 static void emu_mount_path(int device, char* path) {
 	memcpy(path, device_prio[device], strlen(device_prio[device]) + 1);
@@ -94,6 +88,8 @@ static const struct { const char* alias; const char* volume; } emu_device_aliase
 	{ "ode",         "gcldr" },
 	{ "flippy",      "fldrv" },
 	{ "flippydrive", "fldrv" },
+	{ "mmce_b",      "mcpb"  },
+	{ "mmce_a",      "mcpa"  },
 };
 
 static int emu_match_volume(const char* name, int len) {
@@ -251,11 +247,12 @@ static void emu_unmount_current() {
 // Called once config.ini has been parsed, with the raw [cubeboot] device_order value.
 //
 // The list names FatFs volumes -- sdc (SD2SP2), sdb (memory card slot B), sda (slot A),
-// gcldr (the card inside a GC Loader style ODE) -- plus fldrv, the FlippyDrive, which is
-// not a volume at all (see emu_dev_is_native). The first one that mounts becomes the
-// device everything after this point is read from: the IPL dump, swiss-gc.dol, banners and
-// the games the menu lists. Leaving a device out of the list is how you keep cubiboot off
-// it; there is no separate on/off switch.
+// mcpb/mcpa (an MMCE device's microSD in slot B/A), gcldr (the card inside a GC Loader
+// style ODE) -- plus fldrv, the FlippyDrive, which is not a volume at all (see
+// emu_dev_is_native). The first one that mounts becomes the device everything after this
+// point is read from: the IPL dump, swiss-gc.dol, banners and the games the menu lists.
+// Leaving a device out of the list is how you keep cubiboot off it; there is no separate
+// on/off switch.
 //
 // A NULL or empty value means config.ini did not ask for anything, and the bootstrap already
 // settled on a device using the same default order, so there is nothing to redo.

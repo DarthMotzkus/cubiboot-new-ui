@@ -41,5 +41,6 @@ typedef struct {
 
 extern bios_item_t *current_bios;
 
+u32 bs2_code_size(void);
 void load_ipl(bool is_running_dolphin);
 u32 get_sda_address();

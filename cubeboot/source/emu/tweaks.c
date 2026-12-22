@@ -225,7 +225,7 @@ static u8 *bs2 = (u8*)(BS2_BASE_ADDR);
 
 void ensure_ipl_loaded(uint8_t* bios_buffer) {
     ipl_metadata_t* metadata = (void*)0x81500000 - sizeof(ipl_metadata_t);
-    if (metadata->magic == 0xC0DE)
+    if (metadata->magic == 0xC0DE && metadata->code_size && metadata->code_size <= bs2_size)
         return;
 
     memset(metadata, 0, sizeof(ipl_metadata_t));
@@ -237,18 +237,9 @@ void ensure_ipl_loaded(uint8_t* bios_buffer) {
     Descrambler(bios_buffer + DECRYPT_START, IPL_ROM_FONT_SJIS - DECRYPT_START);
     memcpy(bs2, bios_buffer + BS2_CODE_OFFSET, bs2_size);
 
-    metadata->magic = 0xC0DE;
-    
-    u32 code_end_addr = 0;
-    if (*(u32*)0x81300310 == 0x81300000)
-        code_end_addr = *(u32*)0x81300324;
-    else
-        code_end_addr = *(u32*)0x8130039c;
-    
-    u32 code_size = code_end_addr - 0x81300000;
-    if (code_size > IPL_SIZE)
-        code_size = 0;
-    metadata->code_size = code_end_addr - 0x81300000;
+    metadata->code_size = bs2_code_size();
+    if (metadata->code_size)
+        metadata->magic = 0xC0DE;
 }
 
 void apply_additional_patches() {
@@ -257,7 +248,10 @@ void apply_additional_patches() {
         return;
 
     // disable exi probe for sd slot
-    const char* dev = emu_get_device(); 
+    const char* dev = emu_get_device();
+    if (!dev)
+        return;
+
     if (strcmp(dev, "sda") == 0) {
         u32 probe_card_0[] = { 0x8131b1c4, 0x8131b8f0, 0x8131bc88, 0x8131bca0, 0x8131c29c, 0x8131b81c, 0x8131c3dc };
         *(u32*)probe_card_0[bios_index] = 0x38600000; // li r3, 0

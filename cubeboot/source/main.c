@@ -179,7 +179,10 @@ int main(int argc, char **argv) {
 
     // fix sram
     set_sram_swiss(true);
-    create_swiss_config();
+    // MMCE keeps the memory card active, so its microSD is read-only.
+    const char *device = emu_get_device();
+    if (!device || strncmp(device, "mcp", 3) != 0)
+        create_swiss_config();
 
 //// fun stuff
 

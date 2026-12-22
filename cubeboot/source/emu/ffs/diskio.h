@@ -36,6 +36,9 @@ typedef enum {
 	DEV_WKF,
 	DEV_GCLDR,
 	DEV_ARAM,
+	DEV_MCPA,
+	DEV_MCPB,
+	DEV_MCPC,
 	DEV_MAX
 } DeviceNumber;
 
