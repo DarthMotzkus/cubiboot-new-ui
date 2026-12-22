@@ -64,17 +64,9 @@ const char* emu_get_device() {
 // The file whose presence decides which device the loader reads its settings from.
 #define EMU_CONFIG_PATH "/config.ini"
 
-// One order for the whole loader: it is where the bootstrap looks for config.ini, and it is
-// what device_order falls back to when config.ini does not set it. Card readers first, the
-// drive-interface devices last, so a console without one only reaches the drive-interface
-// inquiry once everything else has been ruled out.
-// fldrv sits beside gcldr rather than after the readers for a reason of its own: the
-// two want the same attachment point (an ODE replaces the drive, a FlippyDrive rides its
-// ribbon), so only one of them can ever answer, and their relative order never decides
-// anything on a real console.
-// MMCE (mcpb, mcpa) are card readers too, reached over the memory card protocol; they come
-// after the SD adapters, so an SD adapter keeps priority as before.
-#define EMU_DEFAULT_DEVICE_ORDER "sdc, sdb, sda, mcpb, mcpa, gcldr, fldrv"
+// Use the same order for config.ini discovery and the device_order fallback.
+// Keep existing storage routes ahead of MMCE on consoles with both.
+#define EMU_DEFAULT_DEVICE_ORDER "sdc, sdb, sda, gcldr, fldrv, mcpb, mcpa"
 
 static void emu_mount_path(int device, char* path) {
 	memcpy(path, device_prio[device], strlen(device_prio[device]) + 1);

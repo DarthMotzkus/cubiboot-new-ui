@@ -132,7 +132,7 @@ Releases ship a commented template with every option — it is
 | [`menu_grid_type`](docs/settings.md#menu_grid_type) | `small_banners` · `banners` · `square_icons` | `small_banners` | Menu grid layout |
 | [`default_folder`](docs/settings.md#default_folder) | path | card root | Folder the menu opens in |
 | [`remember_last_game`](docs/settings.md#remember_last_game) | `on` · `off` | `off` | Pre-select the last game or app you booted |
-| [`device_order`](docs/settings.md#device_order) | device names | `sd2sp2, slot_b, slot_a, mmce_b, mmce_a, ode, flippy` | Which storage to read games from |
+| [`device_order`](docs/settings.md#device_order) | device names | `sd2sp2, slot_b, slot_a, ode, flippy, mmce_b, mmce_a` | Which storage to read games from |
 | [`theme_color`](docs/settings.md#colors) | [hex RGB](https://www.w3schools.com/colors/colors_hexadecimal.asp) · `random` | stock | One color for the whole UI |
 | [`cube_color`](docs/settings.md#colors) | [hex RGB](https://www.w3schools.com/colors/colors_hexadecimal.asp) · `random` | `theme_color` | Boot logo color |
 | [`menu_cube_color`](docs/settings.md#colors) | [hex RGB](https://www.w3schools.com/colors/colors_hexadecimal.asp) · `random` · palette name | `theme_color` | Grid cubes / banner tiles |
@@ -164,10 +164,9 @@ menu, the disc screen, large folders — is in **[docs/settings.md](docs/setting
   menu comes up but games do not load. See [Method 4](docs/INSTALL.md#method-4-flippydrive).
 - The banner layouts may crash in folders over 128 files — see
   [Large folders and the banner pool](docs/settings.md#large-folders-and-the-banner-pool).
-- An **MMCE device** is read-only for cubiboot (it accepts writes only in exclusive mode,
-  which would take its memory card away) — cubiboot never writes to the card anyway. It
-  needs a FlipperMCE firmware with MMCE block access, and Swiss with MMCE support to boot
-  the games from it.
+- An **MMCE device** needs MMCE block access (FlipperMCE 1.1.0 or later). cubiboot
+  reads the microSD in shared mode. Official Swiss v0.7.0 cannot boot games from it.
+  See [MMCE requirements](docs/settings.md#device_order) before using this route.
 - **Autobooting a disc from power-on** is not implemented and is not planned. The console's
   own BIOS already does it, so with gekkoboot installed you can hold **D-Pad Left** (or the
   reset button) at power-on to boot the stock IPL instead of cubiboot — see

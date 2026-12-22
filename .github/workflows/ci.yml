@@ -54,6 +54,9 @@ jobs:
       - name: Build ipl.dol
         run: docker run --rm -v "$PWD":/work -e CUBIBOOT_VERSION="$VERSION" cubiboot-dev bash -lc 'cd entry && make clean && make'
 
+      - name: Test storage routes and linked memory budgets
+        run: docker run --rm -v "$PWD":/work:ro cubiboot-dev bash -lc 'python3 tests/run.py --build .'
+
       # apploader.img: Swiss IGR redirect embedding the freshly built cubeboot loader.
       - name: Build apploader.img
         run: docker run --rm -v "$PWD":/work cubiboot-dev bash -lc 'bash /work/.ci/build_apploader.sh'

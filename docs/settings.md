@@ -25,7 +25,7 @@ swiss_on_dvd_boot = off         # boot physical discs with the console instead o
 remember_last_game = on         # open on the last game or app you booted, already highlighted
 text_scroll = 2                 # long titles scroll after this many seconds (on/off work too)
 big_titles_scroll_speed = 10    # marquee pace in frames per character: 1 fastest, higher slower
-device_order = sd2sp2, slot_b, slot_a, mmce_b, mmce_a, ode, flippy   # storage to read games from, most wanted first
+device_order = sd2sp2, slot_b, slot_a, ode, flippy, mmce_b, mmce_a   # storage to read games from, most wanted first
 disable_mcp_select = off        # on: do not switch the slot A memory card to the selected game
 ```
 
@@ -323,7 +323,7 @@ Separate the names with commas or spaces; case does not matter. Unknown names ar
 and skipped. Default when the key is absent:
 
 ```ini
-device_order = sd2sp2, slot_b, slot_a, mmce_b, mmce_a, ode, flippy
+device_order = sd2sp2, slot_b, slot_a, ode, flippy, mmce_b, mmce_a
 ```
 
 `ode` names the drive **replacements** — the GC Loader and the Cube ODE. A FlippyDrive is deliberately
@@ -352,14 +352,20 @@ Two things to know:
 If nothing in the list mounts, cubiboot keeps whatever the search settled on rather than
 booting into an empty menu over one bad line.
 
-An **MMCE device** (a memory card emulator with its own microSD, such as a FlipperMCE)
-keeps serving its memory card while cubiboot reads games from the microSD: the menu, the
-IPL's memory card screens and the games booted later all see the memory card as usual. Its
-entries come after the SD adapters, so a console that also has one keeps using it first. When the device switches memory card images (see
-[`disable_mcp_select`](#disable_mcp_select)), the menu waits for it to come back. The
-microSD is read-only for cubiboot — the device only accepts writes in its exclusive mode,
-which would take the memory card away — and nothing in cubiboot writes to the card anyway.
-To boot games from it, Swiss needs MMCE support for that device.
+An **MMCE device** comes last by default, after the SD adapters, ODE and FlippyDrive.
+With no `config.ini`, the first device that mounts wins. To prefer an MMCE card in
+slot B, put `mmce_b` first in `device_order`.
+
+cubiboot needs MMCE block access (protocol 1.1, available from FlipperMCE 1.1.0).
+It reads the microSD in shared mode so the memory card stays available. During a
+[card switch](#disable_mcp_select) the menu waits up to ten seconds for the card
+to return. cubiboot skips creating `/swiss/settings/global.ini` on MMCE and can
+start without it. To supply your own Swiss settings, copy the file to the microSD.
+
+Official Swiss v0.7.0 can load DOLs from MMCE but cannot boot disc images from it.
+For testing, use the [MMCE build of Swiss](https://github.com/emukidid/swiss-gc/pull/1109)
+with FlipperMCE 2.0.0-rc1. The Swiss PR reports a card unlock deadlock during early
+disc reads in some games. The affected titles have yet to be confirmed.
 
 An ODE's card is mounted read-only. A console with neither an ODE nor a FlippyDrive
 pays **one** drive inquiry per boot no matter how many drive-interface names are in the
