@@ -26,13 +26,37 @@
 #define TB_BUS_CLOCK     162000000u
 #define TB_CORE_CLOCK    486000000u
 
-// True when files are being read off the card inside a GC Loader style ODE. That is the
-// one device whose reads are DMA'd straight into RAM over the drive interface, and the
-// only one that needs the cache maintenance below; every other path -- EXI card readers,
-// a FlippyDrive -- is left exactly as it was.
-static bool loads_over_gcode(void) {
-    const char *dev = emu_get_device();
-    return dev != NULL && strcmp(dev, "gcldr") == 0;
+// Cache maintenance after loading a program -- on every device, not only the one that
+// first showed the need for it.
+//
+// run() hands over with the data cache still holding whatever the load left in it, and
+// only the instruction cache invalidated. Whether the program then sees its own image
+// depends on which of its lines happen to have been written back to RAM by that point,
+// and that is decided by what else shares their cache sets: this menu's own code and
+// data. So it changes with the menu's link layout, not with anything the user does.
+//
+// Two ways this has bitten, both a black screen with a file that was fine:
+//
+//  - GC Loader style ODEs: whole sectors arrive by DMA and never pass through the
+//    cache, so nothing ever evicts the few lines FatFs copied by hand (the head and
+//    tail of a section). The entry point sits in that head.
+//  - EXI card readers: every byte goes through the cache, which hides the case above,
+//    but leaves the END of the image -- the last lines stored -- in the cache only.
+//    A build that moved this menu's code up by exactly one cache line (32 bytes)
+//    could no longer start Swiss when it was launched directly, while games and other
+//    programs -- loaded through a Swiss at a different address -- were fine. Flushing
+//    the loaded sections on that same binary, with nothing else moved, brought Swiss
+//    back on hardware (JPN NTSC 1.1, SD2SP2). The likely victim is Swiss's unpacking
+//    stub, which flash-invalidates the data cache without flushing it and reads its
+//    own small data -- the last line of the image -- straight afterwards; that part
+//    is read off its disassembly, not proven on the console.
+//
+// A flush never changes what the CPU reads, so doing it everywhere is safe: on a path
+// where the lines are not cached it is a no-op.
+static void flush_loaded(void *addr, u32 len, bool code) {
+    DCFlushRange(addr, len);
+    if (code)
+        ICInvalidateRange(addr, len);
 }
 
 void load_stub() {
@@ -49,9 +73,7 @@ void load_stub() {
     file_size &= 0xffffffe0;
 
     dvd_read((void*)STUB_ADDR, file_size, 0, file_status->fd);
-    if (loads_over_gcode())
-        DCFlushRange((void*)STUB_ADDR, file_size); // same head/tail-in-cache issue as load_dol()
-    ICInvalidateRange((void*)STUB_ADDR, file_size);
+    flush_loaded((void*)STUB_ADDR, file_size, true);
 
     dvd_custom_close(file_status->fd);
     return;
@@ -61,8 +83,6 @@ __attribute__((aligned(32))) static DOLHEADER dol_hdr;
 static dol_info_t load_dol(uint64_t offset, uint8_t fd) {
     DOLHEADER *hdr = &dol_hdr;
     dvd_read(hdr, sizeof(DOLHEADER), offset, fd);
-
-    bool gcode = loads_over_gcode();
 
     // The sector cache keeps its pages low in RAM, and a DOL is free to put its BSS
     // anywhere -- including on top of them. Unlike the wipe in bs2start() this is a
@@ -86,23 +106,7 @@ static dol_info_t load_dol(uint64_t offset, uint8_t fd) {
     for (int i = 0; i < MAXTEXTSECTION; i++) {
         if (hdr->textAddress[i] && hdr->textLength[i]) {
             dvd_read_data((void*)hdr->textAddress[i], hdr->textLength[i], offset + hdr->textOffset[i], fd);
-
-            if (!gcode)
-                continue;
-
-            // GC Loader card only. Make what was just loaded visible to instruction fetch. A section rarely
-            // starts on a sector boundary (Swiss's .text sits at file offset 0x100), so
-            // FatFs serves its head and tail out of its window buffer with memcpy: CPU
-            // stores that sit dirty in the data cache while RAM still holds whatever was
-            // there before. Whole sectors in between arrive by DMA on the GC Loader path,
-            // straight into RAM and never through the cache -- so nothing ever evicts those
-            // few dirty lines, and run() only invalidates the instruction cache. The entry
-            // point is the first instruction of .text, i.e. inside that dirty head: the
-            // CPU fetched stale RAM and crashed before the program ran. An EXI card reader
-            // hides this by accident, because there every byte goes through the cache and
-            // ~800 KB of traffic has long since written the head back.
-            DCFlushRange((void*)hdr->textAddress[i], hdr->textLength[i]);
-            ICInvalidateRange((void*)hdr->textAddress[i], hdr->textLength[i]);
+            flush_loaded((void*)hdr->textAddress[i], hdr->textLength[i], true);
         }
     }
 
@@ -110,8 +114,7 @@ static dol_info_t load_dol(uint64_t offset, uint8_t fd) {
     for (int i = 0; i < MAXDATASECTION; i++) {
         if (hdr->dataAddress[i] && hdr->dataLength[i]) {
             dvd_read_data((void*)hdr->dataAddress[i], hdr->dataLength[i], offset + hdr->dataOffset[i], fd);
-            if (gcode)
-                DCFlushRange((void*)hdr->dataAddress[i], hdr->dataLength[i]);
+            flush_loaded((void*)hdr->dataAddress[i], hdr->dataLength[i], false);
         }
     }
 

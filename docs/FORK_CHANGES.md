@@ -30,6 +30,7 @@ reach the menu — see [ARCHITECTURE.md](ARCHITECTURE.md).
 | R | The stock bottom prompt bar, corrected and reused | `patches/source/prompt.c` |
 | S | GC Loader / Cube ODE as the boot device: one animation, programs that start | `.ci/build_iso.sh`, `patches/source/boot.c` |
 | T | The drive stops after an In-Game Reset | `patches/source/main.c` |
+| V | Loaded programs are flushed to RAM on every device | `patches/source/boot.c` |
 
 ## A. custom-loader-menu banner layout (cherry-picked)
 
@@ -639,13 +640,9 @@ through the cache there, and ~800 KB of traffic writes the head back long before
 A FlippyDrive never had the bug either: the drive serves a section from any byte offset in
 one DMA transfer and the cache is invalidated after it, so there is no copied head at all.
 `load_dol()` now flushes each section from the data cache and invalidates it from the
-instruction cache, as `load_stub()` now does too -- **only while the active device is the
-ODE's card** (`emu_get_device()` is `gcldr`, which every `ode`/`gcloader` spelling resolves
-to); the EXI card readers and the FlippyDrive take exactly the path they always did. The
-check is the same device lookup `chainload_swiss_game()` already makes on every launch. It
-is a runtime check rather than an ISO-only build on purpose: In-Game Reset reloads the menu
-from `apploader.img`, which carries the ordinary loader, and a PicoBoot/PicoLoader console
-can also read its games off an ODE card -- both would have kept the bug. The same fix, with the same diagnosis,
+instruction cache, as `load_stub()` now does too. In v1.13.0 this ran only while the active
+device was the ODE's card; it now runs on every device, because the EXI card readers turned
+out not to be safe either (section V). The same fix, with the same diagnosis,
 is in silverstee1/cubiboot. Diagnosed by reading the Swiss DOL header and the FatFs read
 path, and confirmed on hardware before the v1.13.0 release; the ack of DI interrupt bits
 that fork also adds before the jump
@@ -665,6 +662,35 @@ GC Loader or a FlippyDrive on its file API never sees it, and never with a passt
 already pending. Disc boots are unaffected: the disc screen already stops the motor on exit
 before START, and the boot paths reset the drive and wait out the spin-up. A FlippyDrive's IGR
 is a plain reboot, which resets the drive anyway.
+
+## V. Loaded programs are flushed to RAM on every device  (`patches/source/boot.c`)
+
+Section S flushed a loaded program out of the data cache only on a GC Loader style ODE, on
+the reasoning that an EXI card reader pushes every byte through the cache and so writes the
+image back by itself. That holds for the start of the image, not for its end: the last lines
+stored are still in the cache, and only there, when `run()` jumps.
+
+It surfaced as a build in which Swiss, launched directly as a program, gave a black screen
+on an SD2SP2 while games and every other program started. Bisecting with one-byte binary
+patches of that build showed the feature it carried was innocent: the same binary failed
+with the feature disabled. What set it apart was its link layout -- the menu's code sat
+exactly one cache line (32 bytes) higher than in three builds that worked, which changes
+nothing but which data shares a cache set with the loaded image. Games were unaffected
+because they go through `/swiss-gc.dol`, a different binary at a different address.
+
+Patching that same binary to flush after loading, with nothing else moved, made Swiss start
+(JPN NTSC 1.1, SD2SP2). The likely victim is Swiss's unpacking stub: it flash-invalidates the
+data cache without flushing it and then reads its own entry-point variable, which sits in
+the very last line of the image. That part is read off the stub's disassembly and was not
+proven on the console.
+
+`flush_loaded()` now runs for every section of every loaded program and for `stub.bin`, on
+every device. A flush cannot change what the CPU reads, so on a path where the lines are not
+cached -- a FlippyDrive's DMA reads -- it does nothing.
+
+The lesson for debugging here: **a rebuild is not a controlled experiment.** Any source
+change moves the layout, and this class of bug follows the layout. Isolate a variable by
+patching bytes in the failing binary.
 
 ## Re-applying onto a fresh makeo clone
 
