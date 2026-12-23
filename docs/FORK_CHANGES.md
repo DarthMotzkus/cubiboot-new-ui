@@ -30,6 +30,7 @@ reach the menu — see [ARCHITECTURE.md](ARCHITECTURE.md).
 | R | The stock bottom prompt bar, corrected and reused | `patches/source/prompt.c` |
 | S | GC Loader / Cube ODE as the boot device: one animation, programs that start | `.ci/build_iso.sh`, `patches/source/boot.c` |
 | T | The drive stops after an In-Game Reset | `patches/source/main.c` |
+| U | START rumbles the controller | `patches/source/pad_motor.c` |
 | V | Loaded programs are flushed to RAM on every device | `patches/source/boot.c` |
 
 ## A. custom-loader-menu banner layout (cherry-picked)
@@ -662,6 +663,40 @@ GC Loader or a FlippyDrive on its file API never sees it, and never with a passt
 already pending. Disc boots are unaffected: the disc screen already stops the motor on exit
 before START, and the boot paths reset the drive and wait out the spin-up. A FlippyDrive's IGR
 is a plain reboot, which resets the drive anyway.
+
+## U. START rumbles the controller  (`patches/source/pad_motor.c`)
+
+Pressing START on the pre-boot screen -- for a game picked from the list and for a disc --
+rumbles every connected controller for half a second. It is always on; there is no setting.
+
+The stock IPL never rumbles, and no `PADControlMotor` turned up in a search of the seven
+dumps, so `pad_motor.c` writes the serial interface registers itself. That needs no
+per-revision address: the IPL's PAD library leaves each controller's poll command in
+`SICnOUTBUF` (`0xCC006400 + port * 12`) and the hardware resends it every poll, so the motor
+is the low two bits of that word followed by the copy request in `SISR` (`0xCC006438`) --
+exactly what the SDK routine does. Only a port that `SIPOLL` shows as polled and that holds
+the standard controller command (`0x0040xxxx`) is written. Every caller of the IPL's
+`SISetCommand` in the seven full ROMs builds that command, with one exception that the check
+steps around: NTSC 1.0 gives the port of a wireless receiver `0x004Dxxxx`.
+
+The controller type is not checked. Asking would mean calling the IPL's `SIGetType`, which
+sits at a different address in every revision and was not found in NTSC 1.0 at all; a wrong
+address hangs the console, whereas a controller with no motor has nothing to do with the bit.
+
+Two things switch the motor off, both timed off the timebase rather than counted in frames, so
+50 and 60 Hz behave alike:
+
+- `pad_motor_tick()` in `alpha_watermark`, the one hook the IPL calls every menu frame without
+  a condition. The input hook cannot time it: once `*bs2start_ready` is set the IPL runs its
+  fade-out (85 frames on NTSC 1.1) instead of calling `handle_gameselect_inputs`.
+- `pad_motor_finish()` as the first statement of `bs2start()`, where every boot path
+  converges. It waits out whatever is left of the half second, stops the motor and gives the
+  hardware 40 ms to send that, because the console goes on polling with the last command it
+  was given even with interrupts off -- a motor left on would run until the game set up its
+  own controllers.
+
+A refused entry (`emu_can_boot` false) and START on a disc screen that is not showing a banner
+do not rumble.
 
 ## V. Loaded programs are flushed to RAM on every device  (`patches/source/boot.c`)
 

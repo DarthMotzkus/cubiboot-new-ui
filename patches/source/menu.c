@@ -37,6 +37,7 @@
 #include "emu/tweaks.h"
 #include "emu/drive_probe.h"
 #include "prompt.h"
+#include "pad_motor.h"
 
 // for setup
 __attribute_reloc__ void (*menu_alpha_setup)();
@@ -1230,6 +1231,7 @@ __attribute_used__ s32 handle_gameselect_inputs() {
 
             Jac_StopSoundAll();
             Jac_PlaySe(SOUND_MENU_FINAL);
+            pad_motor_pulse();
             start_passthrough_game = 1;
             *bs2start_ready = 1;
             return MENU_GAMESELECT_ID;
@@ -1469,6 +1471,9 @@ __attribute_used__ s32 handle_gameselect_inputs() {
         if (!emu_can_boot(entry))
             return MENU_GAMESELECT_TRANSITION_ID;
 
+        // Only once the boot is certain, so a refused entry stays silent.
+        pad_motor_pulse();
+
         // No save step needed: cubeboot boots games via swiss-gc.dol autoload, so Swiss
         // records this launch in its own recent list, which we read back at the next cold
         // boot to pre-select (see gm_read_last_played).
@@ -1558,4 +1563,10 @@ void alpha_watermark(void) {
     // the way of the Load Disc button and text. The hook and the
     // show_watermark config plumbing stay, so an opt-in stamp can return
     // later; the version is still shown by the banner intro (brand_opening).
+
+    // What the hook is still good for: the IPL calls it once per menu frame with no
+    // condition attached, which makes it the place to time the START rumble. The input hook
+    // cannot do it -- once a boot is pending the IPL runs its fade-out instead of calling
+    // that -- and the game-select draw is skipped whenever that screen's alpha is zero.
+    pad_motor_tick();
 }

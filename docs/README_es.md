@@ -70,6 +70,7 @@ Lo que este fork añade sobre [makeo/cubiboot](https://github.com/makeo/cubiboot
 | **Texto que se desplaza** | Un título más largo que el cuadro de info [se desplaza solo](#todas-las-opciones); la descripción se desplaza con **L**/**R**. |
 | **Menú panorámico 16:9** | [`force_widescreen = on`](#todas-las-opciones) renderiza todo el menú anamórfico, así sale con las proporciones correctas en una TV puesta en Full/16:9. Portado de [cubeboot PR #57](https://github.com/OffBroadway/cubeboot/pull/57). |
 | **Logo de arranque personalizado** | [`cube_logo`](#logo-de-arranque-personalizado) cambia el texto "GAMECUBE" de la animación de arranque por tu propia imagen. Dibújala donde quieras y convierte el PNG con el [conversor de logo](https://htmlpreview.github.io/?https://github.com/DarthMotzkus/cubiboot-new-ui/blob/main/tools/cube-logo-converter/index.html) — una página de navegador con vista previa, sin instalar nada. |
+| **Vibración al pulsar START** | Al pulsar **START** para iniciar un juego o una app, desde la lista o desde la pantalla del disco, todos los mandos conectados vibran medio segundo. Siempre activa, sin nada que configurar. |
 | **Marca Cubiboot** | El banner de Cubiboot en el loader y en la intro de la BIOS del `.iso`, reemplazando el "Game Play" de gc-linux. |
 
 Lista completa de cambios frente al upstream: [docs/FORK_CHANGES.md](FORK_CHANGES.md).

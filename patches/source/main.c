@@ -20,6 +20,7 @@
 #include "gc_dvd.h"
 #include "games.h"
 #include "prompt.h"
+#include "pad_motor.h"
 #include "emu/drive_probe.h"
 
 #include "video.h"
@@ -503,6 +504,10 @@ __attribute_used__ u32 bs2tick() {
 
 __attribute_used__ void bs2start() {
     OSReport("DONE\n");
+
+    // The START rumble ends here at the latest, whatever the draw hook did. Ahead of
+    // everything else, so no boot path can leave a controller rumbling.
+    pad_motor_finish();
 
     // Optional dwell before the game takes over, to recover the feeling of waiting for a
     // disc to spin up. The IPL's frame loop has already exited, so the last frame it drew
