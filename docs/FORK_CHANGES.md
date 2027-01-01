@@ -32,6 +32,7 @@ reach the menu — see [ARCHITECTURE.md](ARCHITECTURE.md).
 | T | The drive stops after an In-Game Reset | `patches/source/main.c` |
 | U | START rumbles the controller | `patches/source/pad_motor.c` |
 | V | Loaded programs are flushed to RAM on every device | `patches/source/boot.c` |
+| W | One table of IPL revisions | `cubeboot/source/emu/ipl_rev.c`, `patches/linker/` |
 
 ## A. custom-loader-menu banner layout (cherry-picked)
 
@@ -726,6 +727,28 @@ cached -- a FlippyDrive's DMA reads -- it does nothing.
 The lesson for debugging here: **a rebuild is not a controlled experiment.** Any source
 change moves the layout, and this class of bug follows the layout. Isolate a variable by
 patching bytes in the failing binary.
+
+## W. One table of IPL revisions  (`cubeboot/source/emu/ipl_rev.c`, `patches/linker/`)
+
+The two programs kept separate lists of IPL builds: the loader a seven-row dump table keyed
+on its own enum (`bios_table[]`), the menu an eleven-value enum with different names and a
+chain of `r2`/`r13` comparisons (`patches/source/ipl.c`). Code that needed a per-revision
+address picked one of them, and the loader's three EXI instruction patches used bare address
+arrays indexed by the dump table position.
+
+- **`emu/ipl_rev.{c,h}`** (new, shared) — `ipl_revisions[]`: one row per known build with its
+  region, dump name, linker-script prefix, `.patch` suffix, both CRCs, `r13` and `r2`. Rows
+  without a dump carry `NULL` prefixes. `ipl_revision_by_crc()` serves the loader,
+  `get_ipl_revision()` (IPL side) reads `r2`/`r13` against the same rows.
+- **`cubeboot/source/ipl.{c,h}`** — `current_bios` points into that table; `bios_table[]`,
+  `bios_index` and the loader's private enums are gone. `patches/source/ipl.{c,h}` are gone.
+- **`patches/linker/link_*.ld`** — the EXI probe sites for slots A and B and the AD16 init
+  are named `<prefix>_exi_probe_slot_a`, `_exi_probe_slot_b`, `_ad16_init`, beside the other
+  stock addresses of each revision.
+- **`emu/tweaks.c`** — `apply_additional_patches()` looks those names up in `patches.elf`,
+  so it runs after the ELF is parsed (from `main()`, right after `load_ipl()`).
+
+No behaviour changes; the addresses and CRCs are the ones the two lists held.
 
 ## Re-applying onto a fresh makeo clone
 

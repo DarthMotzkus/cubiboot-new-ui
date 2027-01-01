@@ -113,3 +113,8 @@ pal12_prompt_pulse = 0x814af72e;
 pal12_prompt_slot_colors = 0x814af6e8;
 pal12_prompt_slot_color_off = 420;
 pal12_prompt_region = 2;
+
+/* instruction sites the loader patches for the mounted SD slot (emu/tweaks.c) */
+pal12_exi_probe_slot_a = 0x8131c3dc; /* EXI probe of memory card slot A: li r3, 0 */
+pal12_exi_probe_slot_b = 0x8131c48c; /* EXI probe of memory card slot B: li r3, 0 */
+pal12_ad16_init = 0x81368c08;        /* AD16 init on serial port 2: blr */

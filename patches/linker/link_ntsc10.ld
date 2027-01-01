@@ -117,3 +117,8 @@ ntsc10_prompt_pulse = 0x8145d752;
 ntsc10_prompt_slot_colors = 0x8145d708;
 ntsc10_prompt_slot_color_off = 364;
 ntsc10_prompt_region = 1;
+
+/* instruction sites the loader patches for the mounted SD slot (emu/tweaks.c) */
+ntsc10_exi_probe_slot_a = 0x8131b1c4; /* EXI probe of memory card slot A: li r3, 0 */
+ntsc10_exi_probe_slot_b = 0x8131b274; /* EXI probe of memory card slot B: li r3, 0 */
+ntsc10_ad16_init = 0x81335f54;        /* AD16 init on serial port 2: blr */

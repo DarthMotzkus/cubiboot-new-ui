@@ -183,10 +183,10 @@ Neither derivation is a straight fill:
   The addresses are per revision, in `get_start_blocks()` in
   [`patches/source/theme.c`](../patches/source/theme.c). Each was decoded from that revision's
   own dump, identified by its r2/r13 pair and by CRC32 of its code region against
-  `bios_table[]`: NTSC 1.0-001, 1.1-001, 1.2-001, 1.2-101, PAL 1.0-001, PAL 1.2-101 and
+  `ipl_revisions[]` (`cubeboot/source/emu/ipl_rev.c`): NTSC 1.0-001, 1.1-001, 1.2-001, 1.2-101, PAL 1.0-001, PAL 1.2-101 and
   MPAL 1.1 — **every revision cubiboot can boot on**. `get_ipl_revision()` also knows
   NTSC 1.0-002, PAL 1.0-002, DEV 1.0 and TDEV 1.1 (the NPDP / dev-kit BIOSes), but those are
-  not in `bios_table[]`, so `load_ipl` halts with `Bad IPL image` before the menu is ever
+  has no dump in `ipl_revisions[]`, so `load_ipl` halts with `Bad IPL image` before the menu is ever
   injected, and no linker script supplies their relocs. The `default:` branch is unreachable
   on retail hardware.
 

@@ -5,7 +5,7 @@
 #include "util.h"
 #include "settings_types.h"
 
-#include "ipl.h"
+#include "emu/ipl_rev.h"
 #include "menu.h"
 #include "theme.h"
 
@@ -248,11 +248,11 @@ typedef struct {
 
 // Addresses decoded from the getters in each dump, then cross-checked: every revision was
 // identified by its r2/r13 pair (matching get_ipl_revision) *and* by CRC32 of its code region
-// against bios_table[] in cubeboot/source/ipl.c.
+// against ipl_revisions[] in cubeboot/source/emu/ipl_rev.c.
 //
 // These seven are every revision cubiboot can run on. get_ipl_revision() also knows
 // NTSC 1.0-002, PAL 1.0-002, DEV 1.0 and TDEV 1.1 -- the NPDP/dev-kit BIOSes -- but none of
-// those is in bios_table[], so load_ipl halts with "Bad IPL image" long before the menu is
+// those has a dump in ipl_revisions[], so load_ipl halts with "Bad IPL image" long before the menu is
 // injected, and there is no linker script supplying their relocs either. The default: below
 // is therefore unreachable on real hardware; it exists so an unrecognised image degrades to
 // the stock colour instead of writing to a guessed address.

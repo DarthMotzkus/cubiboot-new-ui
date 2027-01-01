@@ -87,8 +87,10 @@ lays out one contiguous self-contained blob at a fixed address.
 
 ### IPL revisions
 
-Seven are supported, keyed by CRC of the decoded image
-([ipl.c](../cubeboot/source/ipl.c), `bios_table[]`):
+Every known build is one row of `ipl_revisions[]` in
+[emu/ipl_rev.c](../cubeboot/source/emu/ipl_rev.c), shared by both programs: the loader
+identifies the dump by the CRC of the decoded image and `r13`, the menu identifies the
+revision it runs in by `r2` and `r13`. Seven rows carry patches:
 
 | Revision | `reloc_prefix` | `patch_suffix` |
 |---|---|---|
@@ -101,7 +103,12 @@ Seven are supported, keyed by CRC of the decoded image
 | PAL 1.2 | `pal12` | `VER_PAL_12` |
 
 Every stock-BIOS address the menu calls exists once per revision. That is what the two
-columns above are for.
+columns above are for. The four other rows (the second NTSC 1.0 and PAL 1.0 boards, the two
+development-kit IPLs) have no dump here; they are recognised and nothing more.
+
+The loader's own instruction patches (disabling the EXI probe of the slot the SD card is in,
+`emu/tweaks.c`) take their addresses from the same linker scripts, as
+`<reloc_prefix>_exi_probe_slot_a`, `_exi_probe_slot_b` and `_ad16_init`.
 
 ## Stage 3: the injected menu
 
